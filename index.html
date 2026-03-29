@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>STRAT/SCAN — Post-Market Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:         #080a0d;
+  --surface:    #0f1218;
+  --surface2:   #161b22;
+  --border:     #1e2530;
+  --muted:      #374151;
+  --text:       #e2e8f0;
+  --dim:        #6b7889;
+  --accent:     #f5a623;
+  --accent-dim: rgba(245,166,35,0.12);
+  --bull:       #22c55e;
+  --bear:       #ef4444;
+  --bull-dim:   rgba(34,197,94,0.12);
+  --bear-dim:   rgba(239,68,68,0.12);
+  --indigo:     #818cf8;
+  --amber:      #fbbf24;
+  --mono: 'Space Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ══ HEADER ══ */
+header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 200;
+  background: rgba(8,10,13,0.95);
+  backdrop-filter: blur(16px);
+}
+
+.logo {
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.logo em { color: var(--dim); font-style: normal; }
+
+.api-key-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+.api-key-wrap label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.api-input {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.35rem 0.6rem;
+  border-radius: 2px;
+  width: 240px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.api-input:focus { border-color: var(--accent); }
+.api-status {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.api-status.ok { background: var(--bull); }
+
+/* ══ CONTROLS ══ */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.control-label {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--dim);
+  letter-spacing: 0.1em;
+}
+
+.pills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+.pill {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--dim);
+  transition: all 0.15s;
+  letter-spacing: 0.04em;
+}
+.pill.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+.pill:hover:not(.active) { border-color: var(--text); color: var(--text); }
+
+.divider { width: 1px; height: 24px; background: var(--border); }
+
+.btn {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  padding: 0.45rem 1.2rem;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.btn:hover:not(:disabled) { opacity: 0.85; transform: translateY(-1px); }
+.btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: #000; }
+.btn-secondary {
+  background: transparent;
+  color: var(--dim);
+  border: 1px solid var(--muted);
+}
+.btn-secondary:hover:not(:disabled) { color: var(--text); border-color: var(--text); }
+
+/* ══ PROGRESS ══ */
+#progress-wrap {
+  padding: 0 1.5rem 0;
+  border-bottom: 1px solid transparent;
+  height: 0;
+  overflow: hidden;
+  transition: height 0.2s, border-color 0.2s;
+}
+#progress-wrap.visible {
+  height: 42px;
+  padding: 0.5rem 1.5rem;
+  border-color: var(--border);
+}
+.progress-track {
+  height: 2px; background: var(--border); border-radius: 1px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; background: var(--accent); width: 0%;
+  transition: width 0.4s ease;
+}
+.progress-label {
+  font-family: var(--mono); font-size: 0.62rem; color: var(--dim); margin-top: 0.35rem;
+}
+
+/* ══ FILTERS ══ */
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+select, .text-filter {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.32rem 0.55rem;
+  border-radius: 2px;
+  outline: none;
+  transition: border-color 0.15s;
+  cursor: pointer;
+}
+select:focus, .text-filter:focus { border-color: var(--accent); }
+.text-filter { width: 150px; cursor: text; }
+
+/* ══ STATS ══ */
+.stats-row {
+  display: flex;
+  gap: 1.25rem;
+  padding: 0.55rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.stat {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--dim);
+  letter-spacing: 0.05em;
+}
+.stat strong { font-size: 0.75rem; }
+.stat.bull strong { color: var(--bull); }
+.stat.bear strong { color: var(--bear); }
+.stat.accent strong { color: var(--accent); }
+.stat .normal { color: var(--text); }
+
+/* ══ MAIN LAYOUT ══ */
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 900px) {
+  .main-layout { grid-template-columns: 1fr; }
+  .ai-panel { border-left: none; border-top: 1px solid var(--border); }
+}
+
+/* ══ TABLE ══ */
+.table-wrap {
+  overflow: auto;
+  padding-bottom: 2rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+}
+
+thead th {
+  text-align: left;
+  padding: 0.55rem 0.8rem;
+  border-bottom: 2px solid var(--border);
+  color: var(--dim);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+thead th:hover { color: var(--text); }
+thead th.sorted { color: var(--accent); }
+.sort-icon { opacity: 0.4; margin-left: 3px; }
+.sorted .sort-icon { opacity: 1; }
+
+tbody tr { border-bottom: 1px solid rgba(30,37,48,0.7); transition: background 0.1s; }
+tbody tr:hover { background: rgba(255,255,255,0.022); }
+
+td { padding: 0.48rem 0.8rem; white-space: nowrap; }
+
+.t-ticker { font-weight: 700; color: var(--text); letter-spacing: 0.04em; }
+.t-ticker:hover { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.t-price { color: var(--dim); }
+.t-date { color: var(--muted); font-size: 0.62rem; }
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 0.12rem 0.4rem;
+  border-radius: 2px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.b2u { background: var(--bull-dim); color: var(--bull); border: 1px solid rgba(34,197,94,0.2); }
+.b2d { background: var(--bear-dim); color: var(--bear); border: 1px solid rgba(239,68,68,0.2); }
+.b1  { background: rgba(129,140,248,0.1); color: var(--indigo); border: 1px solid rgba(129,140,248,0.2); }
+.b3  { background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); }
+
+/* TFC colors */
+.tfc-fb { color: var(--bull); font-weight: 700; }
+.tfc-fbe { color: var(--bear); font-weight: 700; }
+.tfc-pb { color: #86efac; }
+.tfc-pbe { color: #fca5a5; }
+.tfc-mx { color: var(--muted); }
+
+/* Combo colors */
+.c-bull { color: #86efac; }
+.c-bear { color: #fca5a5; }
+.c-none { color: var(--muted); }
+
+/* ══ EMPTY STATE ══ */
+.empty-state {
+  text-align: center; padding: 5rem 2rem;
+  color: var(--muted); font-family: var(--mono); font-size: 0.75rem; line-height: 2.2;
+}
+.empty-icon { font-size: 2.5rem; margin-bottom: 0.75rem; opacity: 0.25; }
+
+/* ══ AI PANEL ══ */
+.ai-panel {
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: calc(100vh - 180px);
+  position: sticky;
+  top: 57px;
+}
+
+.ai-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.ai-title {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+.ai-model-label {
+  font-family: var(--mono);
+  font-size: 0.55rem;
+  color: var(--muted);
+}
+
+.ai-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ai-msg {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  line-height: 1.7;
+  padding: 0.65rem 0.75rem;
+  border-radius: 3px;
+  animation: fadeSlide 0.2s ease;
+}
+@keyframes fadeSlide { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.ai-msg.user {
+  background: var(--accent-dim);
+  border: 1px solid rgba(245,166,35,0.15);
+  color: var(--text);
+  align-self: flex-end;
+  max-width: 90%;
+}
+.ai-msg.assistant {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+.ai-msg.system {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.6rem;
+  text-align: center;
+  padding: 0.25rem;
+}
+.ai-msg.thinking {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--dim);
+  font-style: italic;
+}
+.typing-dots span {
+  display: inline-block;
+  animation: blink 1.4s infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%,80%,100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+.ai-analyze-btn {
+  margin: 0.5rem 1rem;
+  padding: 0.55rem;
+  width: calc(100% - 2rem);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: var(--accent-dim);
+  border: 1px solid rgba(245,166,35,0.3);
+  color: var(--accent);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.ai-analyze-btn:hover:not(:disabled) { background: rgba(245,166,35,0.2); }
+.ai-analyze-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.ai-input-row {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ai-input {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.4rem 0.6rem;
+  border-radius: 2px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.ai-input:focus { border-color: var(--accent); }
+.ai-send {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.4rem 0.7rem;
+  background: var(--accent);
+  color: #000;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.ai-send:hover:not(:disabled) { opacity: 0.85; }
+.ai-send:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ══ SCROLLBAR ══ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
+
+/* ══ TICKER HIGHLIGHT ══ */
+.row-highlight { background: rgba(245,166,35,0.04) !important; }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">STRAT<em>/</em>SCAN</div>
+  <div></div>
+  <div class="api-key-wrap">
+    <span class="api-status" id="api-status"></span>
+    <label for="api-key">CLAUDE API KEY</label>
+    <input class="api-input" type="password" id="api-key" placeholder="sk-ant-..." oninput="onApiKeyChange()"/>
+  </div>
+</header>
+
+<!-- ══ CONTROLS ══ -->
+<div class="controls">
+  <span class="control-label">UNIVERSE</span>
+  <div class="pills">
+    <button class="pill active" data-u="etfs">ETFs</button>
+    <button class="pill active" data-u="nasdaq100">Nasdaq 100</button>
+    <button class="pill" data-u="sp100">S&amp;P 100</button>
+  </div>
+  <div class="divider"></div>
+  <span class="control-label">CUSTOM</span>
+  <input class="text-filter" type="text" id="custom-tickers" placeholder="AAPL, TSLA, META…" title="Comma-separated tickers to add"/>
+  <div class="divider"></div>
+  <button class="btn btn-primary" id="scan-btn" onclick="startScan()">▶ RUN SCAN</button>
+  <button class="btn btn-secondary" id="clear-btn" onclick="clearResults()" style="display:none">✕ CLEAR</button>
+</div>
+
+<!-- ══ PROGRESS ══ -->
+<div id="progress-wrap">
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="progress-label" id="progress-label">Initializing…</div>
+</div>
+
+<!-- ══ FILTERS ══ -->
+<div class="filters">
+  <span class="control-label">FILTER</span>
+  <input class="text-filter" type="text" id="f-search" placeholder="Ticker…" oninput="applyFilters()"/>
+  <select id="f-monthly" onchange="applyFilters()">
+    <option value="">Monthly: All</option>
+    <option>2u</option><option>2d</option><option>1</option><option>3</option>
+  </select>
+  <select id="f-weekly" onchange="applyFilters()">
+    <option value="">Weekly: All</option>
+    <option>2u</option><option>2d</option><option>1</option><option>3</option>
+  </select>
+  <select id="f-daily" onchange="applyFilters()">
+    <option value="">Daily: All</option>
+    <option>2u</option><option>2d</option><option>1</option><option>3</option>
+  </select>
+  <select id="f-tfc" onchange="applyFilters()">
+    <option value="">TFC: All</option>
+    <option value="Full Bull">Full Bull</option>
+    <option value="Full Bear">Full Bear</option>
+    <option value="Partial Bull">Partial Bull</option>
+    <option value="Partial Bear">Partial Bear</option>
+    <option value="Mixed">Mixed</option>
+  </select>
+  <select id="f-combo" onchange="applyFilters()">
+    <option value="">Combo: All</option>
+    <option>2-2 Bull</option><option>2-2 Bear</option>
+    <option>2-1-2 Bull</option><option>2-1-2 Bear</option>
+    <option>3-1-2 Bull</option><option>3-1-2 Bear</option>
+    <option>1-2u</option><option>1-2d</option>
+    <option>3-2u</option><option>3-2d</option>
+    <option>Rev 2-2 Bull</option><option>Rev 2-2 Bear</option>
+  </select>
+</div>
+
+<!-- ══ STATS ══ -->
+<div class="stats-row">
+  <div class="stat">RESULTS <strong class="normal" id="s-total">—</strong></div>
+  <div class="stat bull">FULL BULL <strong id="s-bull">—</strong></div>
+  <div class="stat bear">FULL BEAR <strong id="s-bear">—</strong></div>
+  <div class="stat accent">COMBOS <strong id="s-combos">—</strong></div>
+  <div class="stat" id="s-time" style="margin-left:auto"></div>
+</div>
+
+<!-- ══ MAIN LAYOUT ══ -->
+<div class="main-layout">
+
+  <!-- TABLE -->
+  <div class="table-wrap">
+    <table id="results-table">
+      <thead>
+        <tr>
+          <th onclick="sortBy('ticker')">TICKER<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('close')">CLOSE<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('monthly')">MONTHLY<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('weekly')">WEEKLY<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('daily')">DAILY<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('combo')">D COMBO<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('tfc')">TFC<span class="sort-icon">↕</span></th>
+          <th onclick="sortBy('date')">DATE<span class="sort-icon">↕</span></th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="8">
+          <div class="empty-state">
+            <div class="empty-icon">◈</div>
+            Select universe above and click RUN SCAN.<br/>
+            Best run after 4:30 PM ET when daily candles are closed.
+          </div>
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- AI PANEL -->
+  <div class="ai-panel">
+    <div class="ai-header">
+      <span class="ai-title">⬡ CLAUDE AI</span>
+      <span class="ai-model-label">claude-sonnet · STRAT analyst</span>
+    </div>
+
+    <div class="ai-messages" id="ai-messages">
+      <div class="ai-msg system">Run a scan, then ask me anything about the results — or click Analyze below to get a full setup breakdown.</div>
+    </div>
+
+    <button class="ai-analyze-btn" id="analyze-btn" onclick="analyzeSetups()" disabled>
+      ◎ ANALYZE TOP SETUPS
+    </button>
+
+    <div class="ai-input-row">
+      <input class="ai-input" type="text" id="ai-input" placeholder="Ask about a ticker or setup…" onkeydown="if(event.key==='Enter') sendChat()"/>
+      <button class="ai-send" id="ai-send" onclick="sendChat()" disabled>→</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  TICKER UNIVERSES
+// ═══════════════════════════════════════════════
+const UNIVERSES = {
+  etfs: ["SPY","QQQ","IWM","DIA","GLD","SLV","TLT","HYG","LQD","EEM","EFA","VXX",
+         "XLK","XLF","XLE","XLV","XLI","XLC","XLY","XLP","XLU","XLB","XLRE",
+         "ARKK","SOXX","SMH","IBB","XBI","JETS","KRE"],
+
+  nasdaq100: ["MSFT","AAPL","NVDA","AMZN","META","TSLA","GOOGL","GOOG","AVGO","COST",
+    "NFLX","AMD","TMUS","INTU","QCOM","LIN","ISRG","TXN","AMGN","BKNG",
+    "CMCSA","HON","AMAT","PEP","VRTX","ADI","GILD","ARM","MU","CSX",
+    "MRVL","LRCX","PANW","REGN","SBUX","MDLZ","KLAC","CDNS","SNPS","ADP",
+    "CTAS","MAR","ORLY","ABNB","MELI","WDAY","FTNT","ADSK","KDP","PAYX",
+    "NXPI","CEG","TTD","TEAM","DXCM","FAST","ODFL","VRSK","CPRT","MNST",
+    "EXC","ON","ROP","IDXX","ROST","GEHC","CRWD","PCAR","EA","KHC",
+    "CTSH","XEL","ZS","BKR","CSGP","CDW","BIIB","DLTR","CHTR","ANSS",
+    "ILMN","WBD","PYPL","DDOG","TTWO","EBAY","ALGN","BMRN","SIRI","ZM"],
+
+  sp100: ["AAPL","MSFT","AMZN","NVDA","GOOGL","META","TSLA","BRK-B","UNH","JPM",
+    "XOM","V","LLY","JNJ","MA","PG","MRK","HD","CVX","ABBV",
+    "BAC","KO","PEP","COST","AVGO","WMT","MCD","TMO","CSCO","ABT",
+    "CRM","ORCL","ACN","LIN","DHR","NEE","DIS","VZ","ADBE","NKE",
+    "TXN","PM","RTX","HON","QCOM","COP","BMY","IBM","AMGN","LOW",
+    "SBUX","GE","CAT","BA","INTU","SPGI","BKNG","BLK","AXP","GILD",
+    "MDLZ","ISRG","ADI","PLD","DE","REGN","LRCX","CB","AMT","MMC",
+    "CI","SYK","ZTS","VRTX","C","MO","BDX","SO","DUK","ETN",
+    "ITW","AON","CME","MCO","TJX","PNC","USB","ELV","HUM","WFC",
+    "GS","MS","SCHW","COF","AIG","MET","PRU","AFL","ALL","AIG"]
+};
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let allResults  = [];
+let sortKey     = "tfc";
+let sortAsc     = true;
+let chatHistory = [];
+let scanning    = false;
+
+// ═══════════════════════════════════════════════
+//  API KEY
+// ═══════════════════════════════════════════════
+function getApiKey() {
+  return document.getElementById("api-key").value.trim();
+}
+function onApiKeyChange() {
+  const ok = getApiKey().startsWith("sk-ant-");
+  document.getElementById("api-status").className = "api-status" + (ok ? " ok" : "");
+  const hasKey = ok;
+  document.getElementById("ai-send").disabled = !hasKey || allResults.length === 0;
+  document.getElementById("analyze-btn").disabled = !hasKey || allResults.length === 0;
+}
+
+// ═══════════════════════════════════════════════
+//  UNIVERSE TOGGLES
+// ═══════════════════════════════════════════════
+document.querySelectorAll(".pill").forEach(b => {
+  b.addEventListener("click", () => b.classList.toggle("active"));
+});
+
+function getSelectedTickers() {
+  const set = new Set();
+  document.querySelectorAll(".pill.active").forEach(b => {
+    (UNIVERSES[b.dataset.u] || []).forEach(t => set.add(t));
+  });
+  // Custom tickers
+  const custom = document.getElementById("custom-tickers").value;
+  custom.split(",").map(t => t.trim().toUpperCase()).filter(Boolean).forEach(t => set.add(t));
+  return [...set];
+}
+
+// ═══════════════════════════════════════════════
+//  STRAT LOGIC (JS port)
+// ═══════════════════════════════════════════════
+function classifyCandle(high, low, prevHigh, prevLow) {
+  const tookHigh = high > prevHigh;
+  const tookLow  = low  < prevLow;
+  if (tookHigh && tookLow)   return "3";
+  if (tookHigh && !tookLow)  return "2u";
+  if (!tookHigh && tookLow)  return "2d";
+  return "1";
+}
+
+function candleDir(open, close) {
+  if (close > open) return "bull";
+  if (close < open) return "bear";
+  return "doji";
+}
+
+function effectiveDir(type, dir) {
+  if (type === "2u") return "bull";
+  if (type === "2d") return "bear";
+  if (type === "3")  return dir;
+  return "neutral";
+}
+
+function tfcAlignment(mT, mD, wT, wD, dT, dD) {
+  const dirs = [effectiveDir(mT,mD), effectiveDir(wT,wD), effectiveDir(dT,dD)];
+  const bull = dirs.filter(d => d === "bull").length;
+  const bear = dirs.filter(d => d === "bear").length;
+  if (bull === 3) return "Full Bull ▲▲▲";
+  if (bear === 3) return "Full Bear ▼▼▼";
+  if (bull === 2) return "Partial Bull ▲▲";
+  if (bear === 2) return "Partial Bear ▼▼";
+  return "Mixed";
+}
+
+const COMBOS = {
+  "2u,2u":    "2-2 Bull",   "2d,2d":    "2-2 Bear",
+  "2u,2d":    "Rev 2-2 Bear","2d,2u":   "Rev 2-2 Bull",
+  "1,2u":     "1-2u",       "1,2d":     "1-2d",
+  "3,2u":     "3-2u",       "3,2d":     "3-2d",
+  "2u,1,2u":  "2-1-2 Bull", "2d,1,2d":  "2-1-2 Bear",
+  "3,1,2u":   "3-1-2 Bull", "3,1,2d":   "3-1-2 Bear",
+  "1,2u,3":   "1-2-3 Bull", "1,2d,3":   "1-2-3 Bear",
+};
+
+function detectCombo(types) {
+  const n = types.length;
+  if (n >= 3) {
+    const k3 = types.slice(-3).join(",");
+    if (COMBOS[k3]) return COMBOS[k3];
+  }
+  if (n >= 2) {
+    const k2 = types.slice(-2).join(",");
+    if (COMBOS[k2]) return COMBOS[k2];
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════
+//  DATA FETCHING
+// ═══════════════════════════════════════════════
+const PROXIES = [
+  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  url => `https://thingproxy.freeboard.io/fetch/${url}`,
+];
+
+let workingProxyIdx = 0;
+let errorLog = [];
+
+async function fetchWithProxy(yahooUrl) {
+  for (let i = 0; i < PROXIES.length; i++) {
+    const idx = (workingProxyIdx + i) % PROXIES.length;
+    try {
+      const proxyUrl = PROXIES[idx](yahooUrl);
+      const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      // Validate it's actually Yahoo data
+      if (!json?.chart?.result?.[0]) throw new Error("Bad response shape");
+      workingProxyIdx = idx; // remember which proxy works
+      return json;
+    } catch(e) {
+      // try next proxy
+      if (i === PROXIES.length - 1) throw e;
+    }
+  }
+}
+
+async function fetchYahoo(ticker, interval, range) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${interval}&range=${range}&includePrePost=false&events=`;
+  const json = await fetchWithProxy(url);
+  const result = json.chart.result[0];
+
+  const timestamps = result.timestamp || [];
+  const q = result.indicators?.quote?.[0] || {};
+  const bars = timestamps.map((ts, i) => ({
+    date:  new Date(ts * 1000),
+    open:  q.open?.[i],
+    high:  q.high?.[i],
+    low:   q.low?.[i],
+    close: q.close?.[i],
+  })).filter(b => b.open != null && b.high != null && b.low != null && b.close != null);
+  return bars;
+}
+
+async function scanTicker(ticker) {
+  try {
+    const [monthly, weekly, daily] = await Promise.all([
+      fetchYahoo(ticker, "1mo", "3y"),
+      fetchYahoo(ticker, "1wk", "2y"),
+      fetchYahoo(ticker, "1d",  "6mo"),
+    ]);
+
+    if (monthly.length < 3 || weekly.length < 3 || daily.length < 5) return null;
+
+    const mLast = monthly[monthly.length - 1];
+    const mPrev = monthly[monthly.length - 2];
+    const mType = classifyCandle(mLast.high, mLast.low, mPrev.high, mPrev.low);
+    const mDir  = candleDir(mLast.open, mLast.close);
+
+    const wLast = weekly[weekly.length - 1];
+    const wPrev = weekly[weekly.length - 2];
+    const wType = classifyCandle(wLast.high, wLast.low, wPrev.high, wPrev.low);
+    const wDir  = candleDir(wLast.open, wLast.close);
+
+    // Last 3 daily candles for combo
+    const dTypes = [];
+    for (let i = -3; i < 0; i++) {
+      const bar  = daily[daily.length + i];
+      const prev = daily[daily.length + i - 1];
+      dTypes.push(classifyCandle(bar.high, bar.low, prev.high, prev.low));
+    }
+    const dLast = daily[daily.length - 1];
+    const dType = dTypes[dTypes.length - 1];
+    const dDir  = candleDir(dLast.open, dLast.close);
+
+    const combo = detectCombo(dTypes) || "—";
+    const tfc   = tfcAlignment(mType, mDir, wType, wDir, dType, dDir);
+
+    return {
+      ticker,
+      close:   +dLast.close.toFixed(2),
+      date:    dLast.date.toISOString().slice(0, 10),
+      monthly: mType,
+      weekly:  wType,
+      daily:   dType,
+      combo,
+      tfc,
+    };
+  } catch(e) {
+    errorLog.push({ ticker, error: e.message });
+    return null;
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  SCAN RUNNER
+// ═══════════════════════════════════════════════
+async function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function startScan() {
+  if (scanning) return;
+  const tickers = getSelectedTickers();
+  if (!tickers.length) { alert("Select at least one universe."); return; }
+
+  scanning = true;
+  allResults = [];
+  chatHistory = [];
+  errorLog = [];
+
+  document.getElementById("scan-btn").disabled = true;
+  document.getElementById("scan-btn").textContent = "⏳ SCANNING…";
+  document.getElementById("clear-btn").style.display = "none";
+  document.getElementById("progress-wrap").classList.add("visible");
+  document.getElementById("tbody").innerHTML =
+    `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">⏳</div>Scanning ${tickers.length} tickers…<br/>This takes a few minutes.</div></td></tr>`;
+  updateStats([]);
+
+  const BATCH = 4;
+  let done = 0;
+
+  for (let i = 0; i < tickers.length; i += BATCH) {
+    const batch = tickers.slice(i, i + BATCH);
+    const results = await Promise.all(batch.map(t => scanTicker(t)));
+    results.forEach(r => { if (r) allResults.push(r); });
+    done += batch.length;
+
+    const pct = Math.round((done / tickers.length) * 100);
+    document.getElementById("progress-fill").style.width = pct + "%";
+    document.getElementById("progress-label").textContent =
+      `${done} / ${tickers.length}  ·  ${batch[batch.length-1]}  ·  ${pct}%`;
+
+    applyFilters();
+    await sleep(150);
+  }
+
+  // Done
+  scanning = false;
+  document.getElementById("scan-btn").disabled = false;
+  document.getElementById("scan-btn").textContent = "▶ RUN SCAN";
+  document.getElementById("clear-btn").style.display = "";
+  document.getElementById("progress-wrap").classList.remove("visible");
+
+  const now = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  document.getElementById("s-time").innerHTML = `<span style="color:var(--muted)">Scanned at ${now}</span>`;
+
+  // Diagnostic if nothing came back
+  if (allResults.length === 0 && errorLog.length > 0) {
+    const sample = errorLog.slice(0, 3).map(e => `${e.ticker}: ${e.error}`).join(" | ");
+    document.getElementById("tbody").innerHTML = `<tr><td colspan="8">
+      <div class="empty-state">
+        <div class="empty-icon">⚠</div>
+        No results — data fetch failed.<br/>
+        <span style="font-size:0.6rem;color:var(--muted)">${sample}</span><br/><br/>
+        Try opening browser console (F12 → Console) for details.<br/>
+        This is usually a CORS proxy issue — try again in a moment.
+      </div>
+    </td></tr>`;
+  }
+
+  const apiReady = getApiKey().startsWith("sk-ant-");
+  document.getElementById("analyze-btn").disabled = !apiReady;
+  document.getElementById("ai-send").disabled = !apiReady;
+  if (apiReady) {
+    addAiMsg("system", `Scan complete — ${allResults.length} tickers analyzed. Click Analyze to get a setup breakdown, or ask me about any ticker.`);
+  } else {
+    addAiMsg("system", `Scan complete. Enter your Claude API key above to enable AI analysis.`);
+  }
+
+  applyFilters();
+}
+
+function clearResults() {
+  allResults = [];
+  chatHistory = [];
+  document.getElementById("tbody").innerHTML =
+    `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">◈</div>Select universe above and click RUN SCAN.</div></td></tr>`;
+  updateStats([]);
+  document.getElementById("clear-btn").style.display = "none";
+  document.getElementById("analyze-btn").disabled = true;
+  document.getElementById("ai-send").disabled = true;
+  document.getElementById("s-time").innerHTML = "";
+  document.getElementById("ai-messages").innerHTML =
+    `<div class="ai-msg system">Run a scan, then ask me anything about the results — or click Analyze below to get a full setup breakdown.</div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  SORTING & FILTERING
+// ═══════════════════════════════════════════════
+function sortBy(key) {
+  sortAsc = sortKey === key ? !sortAsc : true;
+  sortKey = key;
+  document.querySelectorAll("thead th").forEach(th => th.classList.remove("sorted"));
+  const KEYS = ["ticker","close","monthly","weekly","daily","combo","tfc","date"];
+  const th = document.querySelectorAll("thead th")[KEYS.indexOf(key)];
+  if (th) th.classList.add("sorted");
+  applyFilters();
+}
+
+function currentFiltered() {
+  const q   = document.getElementById("f-search").value.trim().toUpperCase();
+  const mon = document.getElementById("f-monthly").value;
+  const wk  = document.getElementById("f-weekly").value;
+  const dy  = document.getElementById("f-daily").value;
+  const tfc = document.getElementById("f-tfc").value;
+  const cmb = document.getElementById("f-combo").value;
+
+  return allResults.filter(r =>
+    (!q   || r.ticker.includes(q)) &&
+    (!mon || r.monthly === mon) &&
+    (!wk  || r.weekly  === wk)  &&
+    (!dy  || r.daily   === dy)  &&
+    (!tfc || r.tfc.includes(tfc)) &&
+    (!cmb || r.combo   === cmb)
+  );
+}
+
+function applyFilters() {
+  renderTable(currentFiltered());
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════
+function badgeHTML(type) {
+  const cls = { "2u":"b2u","2d":"b2d","1":"b1","3":"b3" }[type] || "";
+  return `<span class="badge ${cls}">${type}</span>`;
+}
+
+function tfcClass(tfc) {
+  if (tfc.includes("Full Bull"))    return "tfc-fb";
+  if (tfc.includes("Full Bear"))    return "tfc-fbe";
+  if (tfc.includes("Partial Bull")) return "tfc-pb";
+  if (tfc.includes("Partial Bear")) return "tfc-pbe";
+  return "tfc-mx";
+}
+
+function comboClass(c) {
+  if (c === "—") return "c-none";
+  if (c.toLowerCase().includes("bull") || c.includes("2u") || c === "Rev 2-2 Bull") return "c-bull";
+  return "c-bear";
+}
+
+function renderTable(data) {
+  updateStats(data);
+  if (!data.length && !scanning) {
+    document.getElementById("tbody").innerHTML =
+      `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">∅</div>No results match filters.</div></td></tr>`;
+    return;
+  }
+
+  const sorted = [...data].sort((a, b) => {
+    let va = a[sortKey] ?? "", vb = b[sortKey] ?? "";
+    if (sortKey === "close") { va = +va; vb = +vb; }
+    if (va < vb) return sortAsc ? -1 : 1;
+    if (va > vb) return sortAsc ?  1 : -1;
+    return 0;
+  });
+
+  document.getElementById("tbody").innerHTML = sorted.map(r => `
+    <tr>
+      <td><span class="t-ticker" onclick="askAboutTicker('${r.ticker}')">${r.ticker}</span></td>
+      <td class="t-price">$${r.close.toFixed(2)}</td>
+      <td>${badgeHTML(r.monthly)}</td>
+      <td>${badgeHTML(r.weekly)}</td>
+      <td>${badgeHTML(r.daily)}</td>
+      <td class="${comboClass(r.combo)}">${r.combo}</td>
+      <td class="${tfcClass(r.tfc)}">${r.tfc}</td>
+      <td class="t-date">${r.date}</td>
+    </tr>
+  `).join("");
+}
+
+function updateStats(data) {
+  document.getElementById("s-total").textContent  = data.length || "—";
+  document.getElementById("s-bull").textContent   = data.filter(r => r.tfc?.includes("Full Bull")).length || "—";
+  document.getElementById("s-bear").textContent   = data.filter(r => r.tfc?.includes("Full Bear")).length || "—";
+  document.getElementById("s-combos").textContent = data.filter(r => r.combo && r.combo !== "—").length || "—";
+}
+
+// ═══════════════════════════════════════════════
+//  CLICK TICKER → ASK CLAUDE
+// ═══════════════════════════════════════════════
+function askAboutTicker(ticker) {
+  if (!getApiKey().startsWith("sk-ant-")) {
+    addAiMsg("system", "Enter your Claude API key to enable AI analysis.");
+    return;
+  }
+  const row = allResults.find(r => r.ticker === ticker);
+  if (!row) return;
+  const msg = `Give me a STRAT breakdown for ${ticker}: Monthly ${row.monthly}, Weekly ${row.weekly}, Daily ${row.daily}, Combo: ${row.combo}, TFC: ${row.tfc}. What's the setup and what should I be watching for?`;
+  document.getElementById("ai-input").value = msg;
+  sendChat();
+}
+
+// ═══════════════════════════════════════════════
+//  CLAUDE API
+// ═══════════════════════════════════════════════
+function buildSystemPrompt() {
+  return `You are an expert STRAT (Rob Smith's STRAT) trader and analyst. You help analyze scan results using proper STRAT terminology.
+
+STRAT Candle Types:
+- Type 1: Inside bar — did not take out prior high or low. Signals indecision.
+- Type 2u (Bullish): Took out the prior high only. Directional signal up.
+- Type 2d (Bearish): Took out the prior low only. Directional signal down.
+- Type 3: Outside bar — took out both prior high and low.
+
+TFC (Timeframe Continuity): Monthly → Weekly → Daily alignment.
+- Full Bull ▲▲▲: All three timeframes are bullish (2u or 3-close-up)
+- Full Bear ▼▼▼: All three timeframes are bearish
+- Partial: Two of three aligned
+- Mixed: No alignment
+
+Key combos (on Daily):
+- 2-2 Bull/Bear: Back-to-back 2s in same direction — continuation
+- 2-1-2: Directional, inside, then continuation — high probability
+- 3-1-2: Outside, inside, then break — powerful momentum setup
+- 1-2u/1-2d: Inside bar break — watch the high/low of the 1 bar as trigger
+
+Be concise, practical, and use STRAT terminology. When analyzing multiple tickers, prioritize Full TFC alignment + active combos. Keep responses under 300 words unless asked for more detail.`;
+}
+
+function buildScanContext() {
+  if (!allResults.length) return "";
+  const fb = allResults.filter(r => r.tfc.includes("Full Bull"));
+  const fbe = allResults.filter(r => r.tfc.includes("Full Bear"));
+  const combos = allResults.filter(r => r.combo !== "—");
+  return `\n\nCurrent scan results (${allResults.length} tickers):\n` +
+    `Full Bull TFC (${fb.length}): ${fb.slice(0,15).map(r => `${r.ticker}[${r.combo !== "—" ? r.combo : r.daily}]`).join(", ")}${fb.length > 15 ? "…" : ""}\n` +
+    `Full Bear TFC (${fbe.length}): ${fbe.slice(0,15).map(r => `${r.ticker}[${r.combo !== "—" ? r.combo : r.daily}]`).join(", ")}${fbe.length > 15 ? "…" : ""}\n` +
+    `Tickers with combos (${combos.length}): ${combos.slice(0,20).map(r => `${r.ticker}(${r.combo},${r.tfc.includes("Full")?"Full":"Partial"} ${r.tfc.includes("Bull")?"Bull":"Bear"})`).join(", ")}`;
+}
+
+async function callClaude(userMessage) {
+  const key = getApiKey();
+  chatHistory.push({ role: "user", content: userMessage });
+
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 1000,
+      system: buildSystemPrompt() + buildScanContext(),
+      messages: chatHistory,
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  const reply = data.content?.[0]?.text || "(no response)";
+  chatHistory.push({ role: "assistant", content: reply });
+  return reply;
+}
+
+async function analyzeSetups() {
+  if (!allResults.length) return;
+  const prompt = `Scan complete. Analyze the top setups from this scan. Focus on:
+1. The strongest Full TFC tickers with active combos — which are most actionable?
+2. Any notable 3-1-2 or 2-1-2 setups to watch
+3. Overall market bias based on TFC distribution
+4. 2-3 specific tickers to put on watchlist and why
+
+Be direct and specific. Use actual ticker names from the scan.`;
+
+  document.getElementById("analyze-btn").disabled = true;
+  addAiMsg("user", "Analyze the top setups from this scan.");
+  const thinking = addAiMsg("thinking", `<span class="typing-dots"><span>●</span><span>●</span><span>●</span></span>`);
+
+  try {
+    const reply = await callClaude(prompt);
+    thinking.remove();
+    addAiMsg("assistant", reply);
+  } catch (e) {
+    thinking.remove();
+    addAiMsg("system", `Error: ${e.message}`);
+  }
+  document.getElementById("analyze-btn").disabled = false;
+}
+
+async function sendChat() {
+  const input = document.getElementById("ai-input");
+  const msg = input.value.trim();
+  if (!msg) return;
+  if (!getApiKey().startsWith("sk-ant-")) {
+    addAiMsg("system", "Enter your Claude API key above.");
+    return;
+  }
+
+  input.value = "";
+  addAiMsg("user", msg);
+  const thinking = addAiMsg("thinking", `<span class="typing-dots"><span>●</span><span>●</span><span>●</span></span>`);
+  document.getElementById("ai-send").disabled = true;
+
+  try {
+    const reply = await callClaude(msg);
+    thinking.remove();
+    addAiMsg("assistant", reply);
+  } catch (e) {
+    thinking.remove();
+    addAiMsg("system", `Error: ${e.message}`);
+  }
+  document.getElementById("ai-send").disabled = false;
+}
+
+// ═══════════════════════════════════════════════
+//  AI MESSAGE HELPERS
+// ═══════════════════════════════════════════════
+function addAiMsg(type, content) {
+  const box = document.getElementById("ai-messages");
+  const div = document.createElement("div");
+  div.className = `ai-msg ${type}`;
+  div.innerHTML = content;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+</script>
+</body>
+</html>
